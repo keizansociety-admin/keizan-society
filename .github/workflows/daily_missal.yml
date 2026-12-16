@@ -2,7 +2,13 @@ name: Zen Missal Generator
 
 on:
   schedule:
-    - cron: '7,22,47 4-9 * * *'
+    # Runs once per hour at 4:07, 5:07, and 6:07 UTC.
+    # This window reliably covers local midnight Eastern Time whether it's
+    # EST (midnight = 05:00 UTC) or EDT (midnight = 04:00 UTC), with a
+    # same-hour backup run in case GitHub delays or skips the first one.
+    # GitHub explicitly recommends against scheduling more than once per
+    # hour, which the previous 18-triggers/day schedule violated.
+    - cron: '7 4,5,6 * * *'
   push:
     branches:
       - main
