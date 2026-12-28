@@ -129,8 +129,8 @@ def render(meta, sections, target_path):
         font-weight: bold; 
         text-transform: uppercase; 
     }
-    .activity-title::after { 
-        content: ". "; 
+    .activity p.activity-heading { 
+        text-indent: 0; 
     }
     .sub-header {
         font-size: 14pt;
@@ -178,13 +178,10 @@ def render(meta, sections, target_path):
             paragraphs = act.get('body', [])
             title_html = f"<span class='activity-title'>{act.get('title', 'Untitled')}</span>"
             
-            if paragraphs:
-                first_p = paragraphs[0]
-                html_parts.append(f"<p>{title_html}{first_p}</p>")
-                for other_p in paragraphs[1:]:
-                    html_parts.append(f"<p>{other_p}</p>")
-            else:
-                html_parts.append(f"<p>{title_html}</p>")
+            # The heading gets its own line, then each body paragraph follows
+            html_parts.append(f"<p class='activity-heading'>{title_html}</p>")
+            for p in paragraphs:
+                html_parts.append(f"<p>{p}</p>")
             html_parts.append("</div>")
             
     html_parts.append("</body></html>")
