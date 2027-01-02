@@ -1,12 +1,21 @@
 # templates/weekend.yaml
+# The weekend is one open period. SPECIAL OBSERVANCES starts empty: the
+# scheduler fills it with the day's dated observances, and the page hides
+# the section on days when nothing falls.
 sections:
   - period: "WEEKEND"
     activity_ids:
       - weekend_instructions
+
+  - period: "SPECIAL OBSERVANCES"
+    activity_ids: []
+
+  - period: "ONCE THIS WEEKEND"
+    activity_ids:
+      - weekend_long_service
       - heart_sutra_sino
       - main_object_veneration_eko
       - daihishin_sino
       - ancestors_eko
       - heart_sutra_english
       - kitchen_spirit_eko
-      - special_observances

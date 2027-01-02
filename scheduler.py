@@ -67,6 +67,18 @@ def find_activity_index(activity_ids, target_id):
             return i
     return None
 
+# Where evening observances go: just before late-afternoon zazen. The Friday
+# template has no late-afternoon zazen, so on Fridays they go just before the
+# evening chant instead, the same point in the day. (Sections are processed
+# one at a time, and on weekdays the evening chant sits in its own EVENING
+# section, so the fallback must be Friday-only or weekdays would get doubles.)
+def find_evening_anchor(activity_ids, meta):
+    """Index to insert evening observances at, or None if not in this section."""
+    idx = find_activity_index(activity_ids, "late_afternoon_zazen")
+    if idx is None and meta["day_of_week"] == "Friday":
+        idx = find_activity_index(activity_ids, "evening_chant")
+    return idx
+
 # --- 2. THE PIPELINE STATIONS ---
 def apply_structural_rules(section_name, activity_ids, meta):
     """Handles major shifts like Shaving Day (4/9)."""
@@ -101,9 +113,9 @@ def apply_substitution_rules(activity_ids, meta):
     return activity_ids
 
 def apply_addition_rules(activity_ids, meta):
-    """Tucks memorial reminders into the evening schedule."""
+    """Tucks memorial reminders into the evening schedule (see find_evening_anchor)."""
     dom = meta["dom"]
-    e_idx = find_activity_index(activity_ids, "late_afternoon_zazen")
+    e_idx = find_evening_anchor(activity_ids, meta)
     if e_idx is not None:
         for days, new_id in EVENING_ADDITIONS.items():
             if dom in days:
@@ -115,21 +127,14 @@ def apply_addition_rules(activity_ids, meta):
     return activity_ids
 
 def apply_sutra_rules(activity_ids, meta):
-    """Adds Sutra readings based on Weekday vs Weekend logic."""
+    """Adds Sutra readings before midday zazen (weekends: see weekend_observances)."""
     dom = meta["dom"]
     if dom not in SUTRA_MAP:
         return activity_ids
 
-    sutra_id = SUTRA_MAP[dom]
-    
-    if meta["is_weekend"]:
-        idx = find_activity_index(activity_ids, "special_observances")
-        if idx is not None:
-            activity_ids.insert(idx + 1, sutra_id)
-    else:
-        idx = find_activity_index(activity_ids, "midday_zazen")
-        if idx is not None:
-            activity_ids.insert(idx, sutra_id)
+    idx = find_activity_index(activity_ids, "midday_zazen")
+    if idx is not None:
+        activity_ids.insert(idx, SUTRA_MAP[dom])
             
     return activity_ids
 
@@ -138,26 +143,49 @@ def apply_uposatha_rules(activity_ids, meta):
     if not (meta["dom"] == 15 or meta["is_last_day"]):
         return activity_ids
 
-    confession_id = "uposatha_confession"
-    
-    if meta["is_weekend"]:
-        idx = find_activity_index(activity_ids, "special_observances")
-        if idx is not None:
-            # We insert at idx + 1. If a Sutra was already added at idx + 1, 
-            # this pushes the Sutra down, putting Confession first.
-            activity_ids.insert(idx + 1, confession_id)
-    else:
-        idx = find_activity_index(activity_ids, "late_afternoon_zazen")
-        if idx is not None:
-            activity_ids.insert(idx, confession_id)
+    idx = find_evening_anchor(activity_ids, meta)
+    if idx is not None:
+        activity_ids.insert(idx, "uposatha_confession")
             
     return activity_ids
+
+def weekend_observances(meta):
+    """
+    The day's dated observances for the weekend SPECIAL OBSERVANCES section,
+    in the order they would fall in a weekday: shaving, morning chant,
+    sutra reading, evening observances, confession. Uses the same rule maps
+    as the weekdays, so a change to a map applies to both.
+    """
+    dom = meta["dom"]
+    ids = []
+    if meta["is_shaving_day"]:
+        ids.append("shaving_verse")
+    for days, new_id in MORNING_SUBSTITUTIONS.items():
+        if dom in days:
+            ids.append(new_id)
+    if dom in SUTRA_MAP:
+        ids.append(SUTRA_MAP[dom])
+    for days, new_id in EVENING_ADDITIONS.items():
+        if dom in days:
+            ids.append(new_id)
+    if meta["is_last_day"] and meta["month"] == 2 and "two_ancestors_memorial" not in ids:
+        ids.append("two_ancestors_memorial")
+    if dom == 15 or meta["is_last_day"]:
+        ids.append("uposatha_confession")
+    return ids
 
 # --- 3. THE MAIN PIPELINE ---
 
 def transform_schedule(section_name, activity_ids, meta):
     """The assembly line that processes the day's activities."""
     new_ids = list(activity_ids) # Work on a copy
+
+    # Weekends: the dated observances all gather in one section; the
+    # weekday rules below don't apply.
+    if meta["is_weekend"]:
+        if section_name == "SPECIAL OBSERVANCES":
+            new_ids += weekend_observances(meta)
+        return new_ids
     
     new_ids = apply_structural_rules(section_name, new_ids, meta)
     new_ids = apply_substitution_rules(new_ids, meta)
